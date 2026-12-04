@@ -529,7 +529,7 @@ describe('desktop Pi Durable connection', () => {
     expect(resumedRequest).not.toContain('Sibling banana')
     expect(resumedRequest.match(/Previous conversation history/g)).toHaveLength(1)
   })
-  it.each(['store', 'conversation', 'binding'])(
+  it.each(['store', 'conversation', 'binding', 'corrupt'])(
     'continues from product history after losing the native %s',
     async (missing) => {
       runtimeDriverRegistry.register(driver)
@@ -552,6 +552,7 @@ describe('desktop Pi Durable connection', () => {
         application.get('DbService').withWriteTx((tx) => contexts.detachBranchTx(tx, reserved.id))
       } else {
         if (missing === 'store') unlinkSync(path)
+        else if (missing === 'corrupt') writeFileSync(path, 'corrupted-sqlite-bytes')
         else writeFileSync(path, emptyStore)
       }
 
@@ -575,6 +576,7 @@ describe('desktop Pi Durable connection', () => {
       expect(request).not.toContain('Sibling branch')
       if (missing === 'store') expect(existsSync(path)).toBe(false)
       if (missing === 'conversation') expect(readFileSync(path)).toEqual(emptyStore)
+      if (missing === 'corrupt') expect(readFileSync(path, 'utf8')).toBe('corrupted-sqlite-bytes')
 
       await recovered.connection.close()
       const rebuiltFork = await new AgentSessionForkOperations().fork(input.sessionId, recoveredAnswer.id)
